@@ -2,39 +2,95 @@ package main
 
 import (
 	"fmt"
+	"math/rand"
+	"sync"
+	"time"
 )
 
 const (
-	SIZE   = 100_000_000
+	SIZE   = 10_000_000
 	CHUNKS = 8
 )
 
-// generateRandomElements generates random elements.
 func generateRandomElements(size int) []int {
-	// ваш код здесь
+	if size <= 0 {
+		return []int{}
+	}
+
+	elements := make([]int, size)
+	for i := range elements {
+		elements[i] = rand.Intn(1_000_000) + 1
+	}
+
+	return elements
 }
 
-// maximum returns the maximum number of elements.
-func maximum(data []int) int {
-	// ваш код здесь
+func maximum(elements []int) int {
+	if len(elements) == 0 {
+		return 0
+	}
+
+	maxValue := elements[0]
+	for _, value := range elements[1:] {
+		if value > maxValue {
+			maxValue = value
+		}
+	}
+
+	return maxValue
 }
 
-// maxChunks returns the maximum number of elements in a chunks.
-func maxChunks(data []int) int {
-	// ваш код здесь
+func maxChunks(elements []int) int {
+	if len(elements) == 0 {
+		return 0
+	}
+
+	if len(elements) < CHUNKS {
+		return maximum(elements)
+	}
+
+	chunkSize := len(elements) / CHUNKS
+	maxValues := make([]int, CHUNKS)
+
+	var wg sync.WaitGroup
+	wg.Add(CHUNKS)
+
+	for i := 0; i < CHUNKS; i++ {
+		start := i * chunkSize
+		end := start + chunkSize
+
+		if i == CHUNKS-1 {
+			end = len(elements)
+		}
+
+		go func(index int, chunk []int) {
+			defer wg.Done()
+			maxValues[index] = maximum(chunk)
+		}(i, elements[start:end])
+	}
+
+	wg.Wait()
+	return maximum(maxValues)
 }
 
 func main() {
-	fmt.Printf("Генерируем %d целых чисел", SIZE)
-	// ваш код здесь
+	elements := generateRandomElements(SIZE)
 
-	fmt.Println("Ищем максимальное значение в один поток")
-	// ваш код здесь
+	start := time.Now()
+	singleMax := maximum(elements)
+	singleDuration := time.Since(start)
 
-	fmt.Printf("Максимальное значение элемента: %d\nВремя поиска: %d ms\n", max, elapsed)
+	start = time.Now()
+	parallelMax := maxChunks(elements)
+	parallelDuration := time.Since(start)
 
-	fmt.Printf("Ищем максимальное значение в %d потоков", CHUNKS)
-	// ваш код здесь
-
-	fmt.Printf("Максимальное значение элемента: %d\nВремя поиска: %d ms\n", max, elapsed)
+	fmt.Printf("Number of elements: %d\n", len(elements))
+	fmt.Printf("Single-thread maximum: %d\n", singleMax)
+	fmt.Printf("Single-thread time: %d µs\n", singleDuration.Microseconds())
+	fmt.Println()
+	fmt.Printf("Parallel maximum (%d chunks): %d\n", CHUNKS, parallelMax)
+	fmt.Printf("Parallel time: %d µs\n", parallelDuration.Microseconds())
+	if singleMax != parallelMax {
+		fmt.Println("WARNING: results do not match")
+	}
 }
